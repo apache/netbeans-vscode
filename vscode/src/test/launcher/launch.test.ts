@@ -19,27 +19,12 @@
  */
 
 import * as fs from 'fs';
-import * as Mocha from 'mocha';
 import * as path from 'path';
 
 import * as vscode from 'vscode';
 import * as myExtension from '../../extension';
 import { assertWorkspace, waitProjectRecognized } from '../suite/testutils';
-import { copyDirSync, projectFileUri } from './fileUtil';
-
-Mocha.before(async () => {
-    vscode.window.showInformationMessage('Cleaning up workspace.');
-    let workspaceFolder: string = assertWorkspace();
-    fs.rmdirSync(workspaceFolder, { recursive: true });
-    fs.mkdirSync(workspaceFolder, { recursive: true });
-
-    const sourcePath = path.resolve(__dirname, '..' , '..', '..', 'test-projects', 'test-app');
-    copyDirSync(sourcePath, workspaceFolder);
-});
-
-Mocha.afterEach(() => {
-    myExtension.clearDebugConsoleListeners(); 
-})
+import { projectFileUri } from './fileUtil';
 
 const MAVEN_COMMAND_REGEX = /\/vscode\/nbcode\/java\/maven\/bin\/mvn/;
 const MAVEN_PLUGIN_RUN_REGEX = /io\.micronaut\.maven:micronaut-maven-plugin:run/;
@@ -64,6 +49,14 @@ function createDebugConsoleEventCallback(verifyConditionCallback: CallableFuncti
 suite('Micronaut Launcher Test Suite', () => {
     vscode.window.showInformationMessage('Starting Micronaut launcher tests.');
     myExtension.enableConsoleLog();
+
+    suiteSetup(() => {
+        const workspace = assertWorkspace();
+        const source = path.resolve(__dirname, '../../../test-projects/test-app');
+        fs.cpSync(source, workspace, { recursive: true });
+    });
+
+    teardown(() => myExtension.clearDebugConsoleListeners());
 
     test('Micronaut run', (done) => {
         let folder: string = assertWorkspace();

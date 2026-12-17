@@ -26,7 +26,7 @@
 - JDK, version 21 or later
 - Ant, latest version
 - Maven, latest version
-- node.js, latest LTS (to build VSIX)
+- Node.js 24 LTS (24.5 or later) with npm 11. CI uses Node.js 24.24.0.
 
 
 ## Getting the Code
@@ -59,7 +59,7 @@ If you want to develop the extension, use these steps for building instead:
 ```bash
 netbeans-vscode$ ant build-lsp-server
 netbeans-vscode$ cd vscode
-vscode$ npm install
+vscode$ npm ci
 vscode$ npm run compile
 ```
 
@@ -78,25 +78,53 @@ netbeans$ ant clean
 
 ### Testing
 
-The `java.lsp.server` module has classical (as other NetBeans modules) tests.
-The most important one is [ServerTest](https://github.com/apache/netbeans/blob/master/java/java.lsp.server/test/unit/src/org/netbeans/modules/java/lsp/server/protocol/ServerTest.java)
-which simulates LSP communication and checks expected replies. In addition to
-that there are VS Code integration tests - those launch VS Code with the
-VSNetBeans extension and check behavior of the TypeScript integration code:
+Run these commands from the repository root with the NetBeans submodule checked out.
 
 ```bash
-java.lsp.server$ ant build-vscode-ext # first and then
-java.lsp.server$ ant test-vscode-ext
+ant build-netbeans
+ant build-vscode-ext
+ant test-vscode-ext
 ```
 
-In case you are behind a proxy, you may want to run the tests with
+The test target expects the extension to have been built. It runs the Java
+integration tests in the `nbcode` suite, then `npm test` in `vscode`.
+The upstream language server's [ServerTest](https://github.com/apache/netbeans/blob/master/java/java.lsp.server/test/unit/src/org/netbeans/modules/java/lsp/server/protocol/ServerTest.java)
+runs separately.
+
+The npm runner downloads VS Code Stable into `vscode/.vscode-test` and
+launches two Extension Hosts. The first runs the extension and Explorer
+tests. The second runs the Micronaut launcher tests. Both load the development
+directory and use disposable workspaces and profiles under `vscode/out/test`.
+On headless Linux use `xvfb-run -a ant test-vscode-ext`.
+
+After a TypeScript change, reuse the existing Java distribution. For example,
+to select a specific VS Code version for both sessions, run the following
+from the repository root.
 
 ```bash
-java.lsp.server$ npm_config_https_proxy=http://your.proxy.com:port ant test-vscode-ext
+cd vscode
+npm run compile
+VSCODE_TEST_VERSION=1.151.0 npm test
 ```
 
-when executing the tests for the first time. That shall overcome the proxy
-and download an instance of `code` to execute the tests with.
+### Updating npm dependencies
+
+The extension uses `vscode/package-lock.json`. Ant installs the packaging CLI
+separately in `build/vsce` using the manifest and lockfile in `tools/vsce`.
+Update each lockfile from its own directory with npm 11. Use
+`npm install --package-lock-only --omit-lockfile-registry-resolved` to avoid
+embedding local registry URLs. The scoped glob and minimatch overrides can
+be removed when the parent packages resolve patched versions themselves.
+
+```bash
+(cd vscode && npm audit --package-lock-only --omit=dev)
+(cd vscode && npm audit --package-lock-only)
+(cd tools/vsce && npm audit --package-lock-only)
+```
+
+Check the installed VSIX as well. A development host can load dependencies
+that are absent from the archive. Keep the webview's bundled libraries and
+assets covered by the packaged licenses when changing production dependencies.
 
 ## Running and Debugging
 

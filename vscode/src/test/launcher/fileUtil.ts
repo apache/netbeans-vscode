@@ -18,28 +18,9 @@
  * under the License.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 
 import * as vscode from 'vscode';
-
-// Recursively copies all of the files from one directory to another
-// This is available out of the box with Node 16.x - fs.cpSync, but here we are using Node 13.x
-export function copyDirSync(src: string, dest: string) {
-    fs.mkdirSync(dest, { recursive: true });
-    const entries = fs.readdirSync(src, { withFileTypes: true });
-
-    for (const entry of entries) {
-        const srcPath = path.join(src, entry.name);
-        const destPath = path.join(dest, entry.name);
-
-        if (entry.isDirectory()) {
-            copyDirSync(srcPath, destPath);
-        } else {
-            fs.copyFileSync(srcPath, destPath);
-        }
-    }
-}
 
 export function projectFileUri(folder: string, ...p: string[]) : string{
     return vscode.Uri.file(path.join(folder, ...p)).toString();

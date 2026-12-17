@@ -1,4 +1,4 @@
-const { build } = require("esbuild");
+const { build, context } = require("esbuild");
 
 const baseConfig = {
   bundle: true,
@@ -14,39 +14,20 @@ const scriptConfig = {
   outfile: "./out/script.js",
 };
 
-const watchConfig = {
-    watch: {
-      onRebuild(error, result) {
-        console.log("[watch] build started");
-        if (error) {
-          error.errors.forEach(error =>
-            console.error(`> ${error.location.file}:${error.location.line}:${error.location.column}: error: ${error.text}`)
-          );
-        } else {
-          console.log("[watch] build finished");
-        }
-      },
-    },
-  };
-  
-  (async () => {
-    const args = process.argv.slice(2);
-    try {
-      if (args.includes("--watch")) {
-        // Build and watch source code
-        console.log("[watch] build started");
-        await build({
-          ...scriptConfig,
-          ...watchConfig,
-        });
-        console.log("[watch] build finished");
-      } else {
-        // Build source code
-        await build(scriptConfig);
-        console.log("build complete");
-      }
-    } catch (err) {
-      process.stderr.write(err.stderr);
-      process.exit(1);
-    }
-  })();
+async function main() {
+  if (process.argv.includes("--watch")) {
+    // npm run watch pipes TypeScript diagnostics here.
+    process.stdin.pipe(process.stdout);
+    const ctx = await context(scriptConfig);
+    await ctx.watch();
+    console.log("[watch] watching Properties webview");
+  } else {
+    await build(scriptConfig);
+    console.log("build complete");
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

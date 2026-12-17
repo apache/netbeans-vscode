@@ -1,4 +1,5 @@
 nbcode
 node_modules
+.vscode-test
 out
 nbproject

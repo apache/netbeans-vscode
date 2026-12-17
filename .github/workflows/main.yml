@@ -51,6 +51,7 @@ defaults:
     shell: bash
 
 env:
+  NODE_VERSION: '24.24.0'
 
   # note to self: don't remove the minus again
   OPTS: >-
@@ -81,6 +82,30 @@ env:
 
 
 jobs:
+
+  npm-audit:
+    name: Audit npm dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Audit runtime dependencies
+        working-directory: vscode
+        run: npm audit --package-lock-only --omit=dev
+      - name: Audit extension including development dependencies
+        if: ${{ !cancelled() }}
+        working-directory: vscode
+        run: npm audit --package-lock-only
+      - name: Audit packaging tools
+        if: ${{ !cancelled() }}
+        working-directory: tools/vsce
+        run: npm audit --package-lock-only
 
   # primary build job, most other jobs use the artifact produced here
   # artifact is only produced once in the matrix
@@ -202,19 +227,21 @@ jobs:
         if: ${{ (matrix.config == 'release') && success() }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20.18.1
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Build NBVSCodeExt from ${{ matrix.config }}-src zip
         if: ${{ (matrix.config == 'release') && success() }}
         run: |
           cd tmpbuild
+          node --version
+          npm --version
           ant $OPTS -quiet build-vscode-ext -D3rdparty.modules=none
 
 
   vscode-extension-test:
     name: VSCode Extension Tests on JDK ${{ matrix.java }}
-    # equals env.test_vscode_extension == 'true'
-    # if: ${{ contains(github.event.pull_request.labels.*.name, 'VSCode Extension') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
+    env:
+      VSCODE_TEST_VERSION: ${{ github.event_name == 'pull_request' && '1.151.0' || 'stable' }}
     needs: base-build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -233,7 +260,7 @@ jobs:
       - name: Set up node
         uses: actions/setup-node@v4
         with:
-          node-version: 20.18.1
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Setup Xvfb
         run: |
@@ -250,11 +277,24 @@ jobs:
 
       - name: build-vscode-ext
         run: |
+          node --version
+          npm --version
           ant $OPTS build-vscode-ext
 
       - name: test-vscode-ext
         run: |
-          env "netbeans.extra.options=-J-Dnetbeans.logger.console=true" ant $OPTS test-vscode-ext
+          ant $OPTS test-vscode-ext 2>&1 | tee vscode-tests.log
+
+      - name: Upload test and license reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vscode-reports-${{ matrix.java }}
+          retention-days: 2
+          path: |
+            vscode-tests.log
+            nbcode/*/build/test/unit/results/TEST-*.xml
+            build/createlicensesummary.xml
  
 
 # cleanup job depends on everything so that it is forced to run last even if a long job fails early.
