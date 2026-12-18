@@ -88,13 +88,14 @@
         <property name="vsix.version" value="0.1.0"/>
 
         <exec executable="npm${cmd.suffix}" failonerror="true" dir="vscode">
+            <arg value="--no-git-tag-version"/>
             <arg value="--allow-same-version"/>
             <arg value="version" />
             <arg value="${vsix.version}" />
         </exec>
 
         <exec executable="npm${cmd.suffix}" failonerror="true" dir="vscode">
-            <arg value="install" />
+            <arg value="ci" />
         </exec>
 
         <exec executable="npm${cmd.suffix}" failonerror="true" dir="vscode">
@@ -108,19 +109,28 @@
         <copy file="vscode/package-lock.json" todir="${vsc.build.dir}/bundles/package" />
 
         <exec executable="mvn${cmd.suffix}" failonerror="true" dir="${nb_all.build.dir}/misc/prepare-bundles">
+            <!-- PrepareBundles installs its own copy. Only shipped dependencies need licenses here. -->
+            <env key="npm_config_omit" value="dev" />
             <arg value="package" />
             <arg value="exec:java" />
             <arg value="-Dexec.mainClass=org.netbeans.prepare.bundles.PrepareBundles" />
             <arg value="-Dexec.args=${vsc.build.dir}/bundles ${nb_all}" />
         </exec>
+        <!-- PrepareBundles does not propagate the exit status of its nested npm install. -->
+        <exec executable="npm${cmd.suffix}" failonerror="true" dir="${vsc.build.dir}/bundles/package">
+            <arg line="ls --omit=dev --all --silent" />
+        </exec>
  
         <mkdir dir="${vsc.build.dir}/vsce" />
+        <copy todir="${vsc.build.dir}/vsce" overwrite="true">
+            <fileset dir="tools/vsce" includes="package.json,package-lock.json"/>
+        </copy>
         <exec executable="npm${cmd.suffix}" failonerror="true" dir="${vsc.build.dir}/vsce">
-            <arg value="install" />
-            <arg value="--save" />
-            <arg value="@vscode/vsce@2.19.0" />
+            <arg value="ci" />
+            <arg value="--ignore-scripts" />
         </exec>
-        <exec executable="${vsc.build.dir}/vsce/node_modules/@vscode/vsce/vsce" failonerror="true" dir="${basedir}/vscode">
+        <exec executable="node" failonerror="true" dir="${basedir}/vscode">
+            <arg file="${vsc.build.dir}/vsce/node_modules/@vscode/vsce/vsce" />
             <arg value="package" />
             <arg value="--baseImagesUrl" />
             <arg value="https://github.com/apache/netbeans-vscode/raw/${metabuild.hash}/vscode" />
@@ -134,6 +144,20 @@
         <mkdir dir="${vsc.build.dir}/vscode-mandatory/licenses" />
 
         <unzip dest="${vsc.build.dir}/vscode" src="${vsc.build.dir}/apache-netbeans-java-${vsix.version}.vsix" />
+        <!-- Development-host tests can see files that VSCE omitted from the archive. -->
+        <property name="vsix.extension.dir" location="${vsc.build.dir}/vscode/extension"/>
+        <fail message="Missing extension, webview or Codicons assets in VSIX">
+            <condition>
+                <not>
+                    <and>
+                        <available file="${vsix.extension.dir}/out/extension.js"/>
+                        <available file="${vsix.extension.dir}/out/script.js"/>
+                        <available file="${vsix.extension.dir}/node_modules/@vscode/codicons/dist/codicon.css"/>
+                        <available file="${vsix.extension.dir}/node_modules/@vscode/codicons/dist/codicon.ttf"/>
+                    </and>
+                </not>
+            </condition>
+        </fail>
 
         <taskdef name="createlicensesummary" classname="org.netbeans.nbbuild.extlibs.CreateLicenseSummary" classpath="${nbantext.jar}"/>
 
@@ -142,6 +166,9 @@
 	<taskdef name="resolvelist" classname="org.netbeans.nbbuild.ResolveList" classpath="${nbantext.jar}" />
         <resolvelist name="allmodules" path="modules.fullpath" dir="${nb_all}" list="${clusters.config.release.list}"/>
 
+        <!-- The license scanner uses the nearest .gitignore. The repository's
+             build rule would otherwise hide the generated npm license files. -->
+        <touch file="${vsc.build.dir}/bundles/.gitignore"/>
         <createlicensesummary licenseStub="${basedir}/LICENSE"
                               noticeStub="${nb_all.build.dir}/notice-stub.txt"
                               report="${vsc.build.dir}/createlicensesummary.xml"
@@ -157,6 +184,17 @@
                               includeAllFiles="true"
         />
 
+        <loadfile property="vsix.license" srcFile="${vsc.build.dir}/vscode-mandatory/LICENSE" encoding="UTF-8"/>
+        <fail message="Missing npm entries in the generated VSIX license summary">
+            <condition>
+                <not>
+                    <and>
+                        <contains string="${vsix.license}" substring="extension/node_modules/vscode-languageclient/package.json"/>
+                        <contains string="${vsix.license}" substring="extension/node_modules/@vscode/codicons/dist/codicon.ttf"/>
+                    </and>
+                </not>
+            </condition>
+        </fail>
         <zip destfile="${vsc.build.dir}/apache-netbeans-java-${vsix.version}.vsix" basedir="${vsc.build.dir}/vscode-mandatory/" update="true" />
     </target>
     <target name="test-lsp-server" description="Tests the LSP server behavior">
@@ -180,6 +218,10 @@
                 <exclude name="nbcode/integration.java/build/"/>
                 <exclude name="nbcode/integration/build/"/>
                 <exclude name="vscode/node_modules/"/>
+                <exclude name="tools/vsce/node_modules/"/>
+                <exclude name=".superpowers/"/>
+                <exclude name="docs/superpowers/"/>
+                <exclude name="vscode/.vscode-test/"/>
                 <exclude name="vscode/out/"/>
             </fileset>
             <zipfileset src="${nb_all.build.dir}/build/${cluster.config}-src-${buildnum}.zip" prefix="netbeans"/>

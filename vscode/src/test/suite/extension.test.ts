@@ -109,12 +109,11 @@ suite('Extension Test Suite', () => {
 
         assert.ok(fs.statSync(mainClass).isFile(), "Class created by compilation: " + mainClass);
 
-        myExplorer.createViewProvider(await myExtension.awaitClient(), "foundProjects").then(async (lvp) => {
-            const firstLevelChildren = await (lvp.getChildren() as Thenable<any[]>);
-            assert.strictEqual(firstLevelChildren.length, 1, "One child under the root");
-            const item = await (lvp.getTreeItem(firstLevelChildren[0]) as Thenable<vscode.TreeItem>);
-            assert.strictEqual(item?.label, "basicapp", "Element is named as the Maven project");
-        })
+        const lvp = await myExplorer.createViewProvider(await myExtension.awaitClient(), "foundProjects");
+        const firstLevelChildren = await (lvp.getChildren() as Thenable<any[]>);
+        assert.strictEqual(firstLevelChildren.length, 1, "One child under the root");
+        const item = await (lvp.getTreeItem(firstLevelChildren[0]) as Thenable<vscode.TreeItem>);
+        assert.strictEqual(item?.label, "basicapp", "Element is named as the Maven project");
     }
 
     test("Compile workspace6", async() => demo(6));

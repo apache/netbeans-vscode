@@ -1,6 +1,13 @@
 .vscode/**
 .vscode-test/**
 out/test/**
+test-projects/**
+node_modules/@vscode/codicons/**
+!node_modules/@vscode/codicons/package.json
+!node_modules/@vscode/codicons/LICENSE
+!node_modules/@vscode/codicons/LICENSE-CODE
+!node_modules/@vscode/codicons/dist/codicon.css
+!node_modules/@vscode/codicons/dist/codicon.ttf
 src/**
 .gitignore
 vsc-extension-quickstart.md

@@ -262,3 +262,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------- VS Code extension webviews -------------
+
+The VSIX includes the VS Code Webview UI Toolkit and Microsoft FAST
+(fast-element, fast-foundation, fast-react-wrapper and fast-web-utilities).
+Copyright (c) Microsoft Corporation. The MIT license text is included in
+extension/node_modules/@vscode/webview-ui-toolkit/LICENSE. See also NOTICES
+in that directory.
+
+The Properties webview bundle also uses exenv-es6, tabbable and tslib.
+Their license texts are in extension/node_modules/exenv-es6/LICENSE,
+extension/node_modules/tabbable/LICENSE and extension/node_modules/tslib/LICENSE.txt.
+
+Visual Studio Code Codicons by Microsoft (https://github.com/microsoft/vscode-codicons)
+are distributed under CC BY 4.0, with code under the MIT license. See LICENSE
+and LICENSE-CODE in extension/node_modules/@vscode/codicons/.

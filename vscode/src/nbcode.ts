@@ -144,6 +144,6 @@ if (typeof process === 'object' && typeof process.argv0 ==='string' && process.a
     });
     codeProc.on('close', (code) => {
         console.log(`code finished with status ${code}, exiting the launcher script`);
-        process.exit(code);
+        process.exit(code ?? 1);
     });
 }

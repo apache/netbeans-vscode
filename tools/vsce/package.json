@@ -1,0 +1,12 @@
+{
+  "name": "netbeans-vsix-packaging",
+  "private": true,
+  "dependencies": {
+    "@vscode/vsce": "4.1.1"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.13"
+    }
+  }
+}

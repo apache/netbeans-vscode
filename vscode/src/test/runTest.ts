@@ -1,4 +1,3 @@
-
 /*
  * Licensed to the Apache Software Foundation (ASF) under one
  * or more contributor license agreements.  See the NOTICE file
@@ -17,80 +16,46 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import * as path from 'path';
-
-import { downloadAndUnzipVSCode, runTests } from 'vscode-test';
 
 import * as fs from 'fs';
+import * as path from 'path';
+import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
+import { completionFile, resetTestDirectory } from './testDirectories';
 
 async function main() {
-    try {
-        // The folder containing the Extension Manifest package.json
-        // Passed to `--extensionDevelopmentPath`
-        const extensionDevelopmentPath = path.resolve(__dirname, '../../');
+    const extensionDevelopmentPath = path.resolve(__dirname, '../..');
+    const version = process.env.VSCODE_TEST_VERSION || 'stable';
+    const vscodeExecutablePath = await downloadAndUnzipVSCode(version);
 
-        const vscodeExecutablePath: string = await downloadAndUnzipVSCode('stable');
-
-        // The path to test runner
-        // Passed to --extensionTestsPath
-        let extensionTestsPath = path.resolve(__dirname, './suite/index');
-        let workspaceDir = path.join(extensionDevelopmentPath, 'out', 'test', 'ws');
-
-        const outRoot = path.join(extensionDevelopmentPath, "out");
-        const extDir = path.join(outRoot, "test", "vscode", "exts");
-        const userDir = path.join(outRoot, "test", "vscode", "user");
-
-        if (!fs.statSync(workspaceDir).isDirectory()) {
-            throw `Expecting ${workspaceDir} to be a directory!`;
-        }
-
-        // Download VS Code, unzip it and run the integration test
+    for (const [suite, fixture] of [['suite', 'ws'], ['launcher', 'test-projects/test-app']] as const) {
+        console.log(`Starting ${suite} tests with VS Code ${version}`);
         await runTests({
             vscodeExecutablePath,
             extensionDevelopmentPath,
-            extensionTestsPath,
+            extensionTestsPath: path.join(__dirname, suite, 'index'),
             extensionTestsEnv: {
-                'ENABLE_CONSOLE_LOG' : 'true',
-                "netbeans_extra_options" : `-J-Dproject.limitScanRoot=${outRoot} -J-Dnetbeans.logger.console=true`
+                // A parent editor may have launched this process as a Node helper.
+                ELECTRON_RUN_AS_NODE: undefined,
+                ENABLE_CONSOLE_LOG: 'true',
+                NB_TEST_SESSION: suite,
+                netbeans_extra_options: `-J-Dproject.limitScanRoot=${path.dirname(__dirname)} -J-Dnetbeans.logger.console=true`
             },
+            enableWorkspaceTrust: false,
             launchArgs: [
                 '--disable-extensions',
-                '--disable-workspace-trust',
-                '--extensions-dir', `${extDir}`,
-                '--user-data-dir', `${userDir}`,
-                workspaceDir
+                '--extensions-dir', resetTestDirectory('vscode/exts'),
+                '--user-data-dir', resetTestDirectory('vscode/user'),
+                resetTestDirectory(fixture)
             ]
         });
-
-        extensionTestsPath = path.resolve(__dirname, './launcher/index');
-        workspaceDir = path.join(extensionDevelopmentPath, 'out', 'test', 'test-projects', 'test-app');
-        fs.rmdirSync(extDir, { recursive: true });
-        fs.rmdirSync(userDir, { recursive: true });
-
-        if (!fs.statSync(workspaceDir).isDirectory()) {
-            throw `Expecting ${workspaceDir} to be a directory!`;
+        // The editor can exit successfully without running the test module.
+        if (!fs.existsSync(completionFile) || fs.readFileSync(completionFile, 'utf8') !== suite) {
+            throw new Error(`VS Code exited before completing the ${suite} tests`);
         }
-
-        await runTests({
-            vscodeExecutablePath,
-            extensionDevelopmentPath,
-            extensionTestsPath,
-            extensionTestsEnv: {
-                'ENABLE_CONSOLE_LOG' : 'true',
-                "netbeans_extra_options" : `-J-Dproject.limitScanRoot=${outRoot} -J-Dnetbeans.logger.console=true`
-            },
-            launchArgs: [
-                '--disable-extensions',
-                '--disable-workspace-trust',
-                '--extensions-dir', `${extDir}`,
-                '--user-data-dir', `${userDir}`,
-                workspaceDir
-            ]
-        });
-    } catch (err) {
-        console.error('Failed to run tests', err);
-        process.exit(1);
     }
 }
 
-main();
+main().catch(error => {
+    console.error('Failed to run tests', error);
+    process.exitCode = 1;
+});
